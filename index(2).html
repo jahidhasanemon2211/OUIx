@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OUIx — MAC Address Lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root[data-theme="dark"] {
+    --bg: #080C18;
+    --surface: #0F1628;
+    --border: #1E2D4A;
+    --accent: #4F8EF7;
+    --accent-dim: rgba(79,142,247,0.12);
+    --accent-glow: rgba(79,142,247,0.28);
+    --text: #E8EEF8;
+    --muted: #5A6E8C;
+    --success: #34D399;
+    --error: #F87171;
+    --grid: rgba(255,255,255,0.025);
+    --nav-bg: rgba(8,12,24,0.88);
+    --toggle-bg: #1E2D4A;
+    --toggle-knob: #4F8EF7;
+    --shadow: rgba(0,0,0,0.4);
+  }
+  :root[data-theme="light"] {
+    --bg: #F0F4FF;
+    --surface: #FFFFFF;
+    --border: #CBD5E8;
+    --accent: #2563EB;
+    --accent-dim: rgba(37,99,235,0.08);
+    --accent-glow: rgba(37,99,235,0.18);
+    --text: #111827;
+    --muted: #6B7280;
+    --success: #059669;
+    --error: #DC2626;
+    --grid: rgba(0,0,0,0.03);
+    --nav-bg: rgba(240,244,255,0.92);
+    --toggle-bg: #CBD5E8;
+    --toggle-knob: #2563EB;
+    --shadow: rgba(0,0,0,0.08);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.25s, color 0.25s;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* NAV */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--nav-bg);
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .logo {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .nav-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--accent-dim);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+
+  /* BULB TOGGLE */
+  .bulb-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .bulb-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+  .bulb-btn:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+  [data-theme="light"] .bulb-btn {
+    background: #FFF9E6;
+    border-color: #F5C842;
+    box-shadow: 0 0 10px rgba(245,200,66,0.4);
+  }
+
+  .bulb-icon {
+    width: 18px;
+    height: 18px;
+    color: var(--muted);
+    transition: color 0.25s;
+  }
+  [data-theme="light"] .bulb-icon {
+    color: #E6A800;
+  }
+
+  /* filament glow in light mode */
+  [data-theme="light"] .bulb-filament { stroke: #FFCC00; }
+  [data-theme="light"] .bulb-glass    { fill: rgba(255,230,100,0.18); stroke: #F5C842; }
+
+  .bulb-tooltip {
+    position: absolute;
+    right: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    box-shadow: 0 4px 12px var(--shadow);
+  }
+  .bulb-wrap:hover .bulb-tooltip { opacity: 1; }
+
+  /* MAIN */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 80px 20px 60px;
+  }
+
+  .hero {
+    text-align: center;
+    max-width: 640px;
+    width: 100%;
+    margin-bottom: 48px;
+  }
+
+  .hero-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .hero-label::before,
+  .hero-label::after {
+    content: '';
+    display: block;
+    width: 32px;
+    height: 1px;
+    background: var(--accent);
+    opacity: 0.4;
+  }
+
+  h1 {
+    font-size: clamp(36px, 6vw, 58px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    color: var(--text);
+    margin-bottom: 16px;
+    transition: color 0.25s;
+  }
+
+  .hero-sub {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.6;
+    max-width: 400px;
+    margin: 0 auto;
+  }
+
+  /* SEARCH */
+  .search-wrap { max-width: 640px; width: 100%; }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.25s;
+  }
+  .search-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-glow);
+  }
+
+  .search-icon {
+    padding: 0 16px;
+    color: var(--muted);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  #mac-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    color: var(--text);
+    padding: 18px 0;
+    caret-color: var(--accent);
+    min-width: 0;
+    transition: color 0.25s;
+  }
+  #mac-input::placeholder { color: var(--muted); }
+
+  #search-btn {
+    margin: 8px;
+    padding: 10px 24px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 7px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #search-btn:hover { opacity: 0.85; }
+  #search-btn:active { transform: scale(0.97); }
+  #search-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .hints {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hint-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--accent-dim);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .hint-chip:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* RESULT */
+  #result { max-width: 640px; width: 100%; margin-top: 32px; }
+
+  .result-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    animation: slideUp 0.25s ease;
+    transition: background 0.25s, border-color 0.25s;
+  }
+  @keyframes slideUp {
+    from { opacity:0; transform: translateY(12px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+
+  .result-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .result-vendor {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  .result-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .badge-found { background: rgba(52,211,153,0.12); color: var(--success); border: 1px solid rgba(52,211,153,0.3); }
+  .badge-notfound { background: rgba(248,113,113,0.12); color: var(--error); border: 1px solid rgba(248,113,113,0.3); }
+
+  .result-rows { padding: 8px 0; }
+  .result-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .result-row:last-child { border-bottom: none; }
+  .row-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    min-width: 100px;
+    padding-top: 2px;
+    flex-shrink: 0;
+  }
+  .row-value {
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 500;
+    word-break: break-all;
+    line-height: 1.5;
+  }
+  .row-value.mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+  }
+
+  .error-card {
+    background: var(--surface);
+    border: 1.5px solid rgba(248,113,113,0.3);
+    border-radius: 12px;
+    padding: 28px 24px;
+    text-align: center;
+    animation: slideUp 0.25s ease;
+  }
+  .error-icon { font-size: 32px; margin-bottom: 12px; }
+  .error-title { font-size: 16px; font-weight: 600; color: var(--error); margin-bottom: 6px; }
+  .error-msg { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  .loading-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 32px 24px;
+    text-align: center;
+  }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    margin: 0 auto 16px;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--muted); }
+
+  footer {
+    text-align: center;
+    padding: 24px;
+    border-top: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    transition: border-color 0.25s;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 480px) {
+    nav { padding: 14px 16px; }
+    .nav-tag { display: none; }
+    main { padding: 48px 16px 40px; }
+    .hero-sub { font-size: 14px; }
+    .result-row { flex-direction: column; gap: 4px; }
+    .row-label { min-width: auto; }
+    #search-btn span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="#">
+    <span class="logo-dot"></span>OUIx
+  </a>
+  <div class="nav-right">
+    <span class="nav-tag">MAC Lookup</span>
+    <div class="bulb-wrap">
+      <span class="bulb-tooltip" id="bulb-tip">Turn on the Bright Lights</span>
+      <button class="bulb-btn" onclick="toggleTheme()" aria-label="Toggle theme">
+        <!-- SVG bulb -->
+        <svg class="bulb-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path class="bulb-glass" d="M9 21h6M10 17h4M12 3a7 7 0 0 1 4 12.9V17H8v-1.1A7 7 0 0 1 12 3z"
+            stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <line class="bulb-filament" x1="10" y1="14" x2="10" y2="17" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          <line class="bulb-filament" x1="14" y1="14" x2="14" y2="17" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <div class="hero">
+    <div class="hero-label">Network Intelligence</div>
+    <h1>MAC Address Lookup</h1>
+    <p class="hero-sub">Identify any device manufacturer instantly from a MAC address or OUI prefix.</p>
+  </div>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <div class="search-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+      </div>
+      <input
+        id="mac-input"
+        type="text"
+        placeholder="44:38:39:FF:EF:57 or 44:38:39"
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="17"
+      >
+      <button id="search-btn" onclick="lookup()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+        <span>Lookup</span>
+      </button>
+    </div>
+    <div class="hints">
+      <span class="hint-chip" onclick="fillAndSearch('44:38:39:FF:EF:57')">44:38:39:FF:EF:57</span>
+      <span class="hint-chip" onclick="fillAndSearch('00:1A:2B:3C:4D:5E')">00:1A:2B:3C:4D:5E</span>
+      <span class="hint-chip" onclick="fillAndSearch('B8:27:EB:12:34:56')">B8:27:EB (RPi)</span>
+      <span class="hint-chip" onclick="fillAndSearch('DC:A6:32:AB:CD:EF')">DC:A6:32 (RPi4)</span>
+    </div>
+  </div>
+
+  <div id="result"></div>
+</main>
+
+<footer>
+  OUIx &mdash; powered by <a href="https://macvendors.com" target="_blank">MACVendors API</a> &middot; IEEE OUI Data
+</footer>
+
+<script>
+  const MAC_API_KEY = 'mv_OIIYcQArheHePdYD5QkASIBSP3CMTIAk1xAFZrfLVM0';
+  const resultDiv = document.getElementById('result');
+  const input = document.getElementById('mac-input');
+  const btn = document.getElementById('search-btn');
+
+  // ── Theme toggle ──
+  function updateTooltip(isDark) {
+    const tip = document.getElementById('bulb-tip');
+    if (tip) tip.textContent = isDark ? 'Turn on the Bright Lights' : 'Turn off the Lights';
+  }
+
+  function toggleTheme() {
+    const html = document.documentElement;
+    const isDark = html.getAttribute('data-theme') === 'dark';
+    html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    updateTooltip(!isDark);
+    try { localStorage.setItem('ouix-theme', isDark ? 'light' : 'dark'); } catch(e){}
+  }
+
+  // Restore saved theme
+  try {
+    const saved = localStorage.getItem('ouix-theme');
+    if (saved) {
+      document.documentElement.setAttribute('data-theme', saved);
+      updateTooltip(saved === 'dark');
+    } else {
+      updateTooltip(true); // default dark
+    }
+  } catch(e) { updateTooltip(true); }
+
+  // ── Helpers ──
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') lookup(); });
+
+  function fillAndSearch(mac) {
+    input.value = mac;
+    lookup();
+  }
+
+  function formatMAC(raw) {
+    const hex = raw.replace(/[^0-9a-fA-F]/g, '').slice(0, 12);
+    const pairs = hex.match(/.{1,2}/g) || [];
+    return pairs.join(':').toUpperCase();
+  }
+
+  function esc(str) {
+    return String(str || '')
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  // ── MAC Lookup ──
+  async function lookup() {
+    const raw = input.value.trim();
+    if (!raw) { input.focus(); return; }
+
+    btn.disabled = true;
+    resultDiv.innerHTML = `
+      <div class="loading-card">
+        <div class="spinner"></div>
+        <div class="loading-text">Querying IEEE registry…</div>
+      </div>`;
+
+    const mac = formatMAC(raw);
+    const oui = mac.slice(0, 8);
+
+    // Try multiple strategies to handle CORS
+    const strategies = [
+      // 1. Direct call (works if macvendors allows CORS with key)
+      () => fetch(`https://api.macvendors.com/${encodeURIComponent(raw)}`, {
+        headers: { 'Authorization': `Bearer ${MAC_API_KEY}`, 'Accept': 'application/json' }
+      }),
+      // 2. corsproxy.io
+      () => fetch(`https://corsproxy.io/?url=${encodeURIComponent(`https://api.macvendors.com/${raw}`)}`, {
+        headers: { 'Authorization': `Bearer ${MAC_API_KEY}`, 'Accept': 'application/json' }
+      }),
+      // 3. allorigins
+      () => fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(`https://api.macvendors.com/${raw}`)}`)
+        .then(async r => {
+          const j = await r.json();
+          // allorigins wraps: { contents: "...", status: {...} }
+          const fakeResp = new Response(j.contents, { status: j.status?.http_code || 200 });
+          return fakeResp;
+        }),
+    ];
+
+    let lastErr = null;
+
+    for (const strategy of strategies) {
+      try {
+        const res = await strategy();
+
+        if (res.status === 404) {
+          showNotFound(oui);
+          return;
+        }
+        if (res.status === 401 || res.status === 403) {
+          showError('API key invalid or rate limit reached.');
+          return;
+        }
+        if (!res.ok) continue; // try next strategy
+
+        const contentType = res.headers.get('content-type') || '';
+        let vendor, address, country, blockType;
+
+        if (contentType.includes('json')) {
+          const data = await res.json();
+          // macvendors detailed JSON format
+          if (data?.data) {
+            vendor    = data.data.organization_name;
+            address   = data.data.organization_address;
+            country   = data.data.country_code;
+            blockType = data.data.type;
+          } else if (data?.errors) {
+            if (data.errors.detail === 'Not Found') { showNotFound(oui); return; }
+            showError(data.errors.detail); return;
+          } else if (typeof data === 'string') {
+            vendor = data;
+          }
+        } else {
+          vendor = (await res.text()).trim();
+          if (!vendor || vendor.toLowerCase().includes('not found')) { showNotFound(oui); return; }
+        }
+
+        showResult({ mac, oui, vendor, address, country, blockType });
+        return; // success — stop trying
+
+      } catch (e) {
+        lastErr = e;
+        // try next strategy
+      }
+    }
+
+    // All strategies failed
+    showError(lastErr?.message || 'Network error. Try opening the site in a new tab.');
+    btn.disabled = false;
+  }
+
+  function showNotFound(oui) {
+    btn.disabled = false;
+    resultDiv.innerHTML = `
+      <div class="result-card">
+        <div class="result-header">
+          <span class="result-vendor">Not found</span>
+          <span class="result-badge badge-notfound">Unregistered</span>
+        </div>
+        <div class="result-rows">
+          <div class="result-row">
+            <span class="row-label">OUI</span>
+            <span class="row-value mono">${esc(oui)}</span>
+          </div>
+          <div class="result-row">
+            <span class="row-label">Status</span>
+            <span class="row-value">This OUI prefix is not in the IEEE registry. It may be a locally administered, randomized, or virtual address.</span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function showError(msg) {
+    btn.disabled = false;
+    resultDiv.innerHTML = `
+      <div class="error-card">
+        <div class="error-icon">⚠️</div>
+        <div class="error-title">Lookup failed</div>
+        <div class="error-msg">${esc(msg)}</div>
+      </div>`;
+  }
+
+  function showResult({ mac, oui, vendor, address, country, blockType }) {
+    btn.disabled = false;
+    resultDiv.innerHTML = `
+      <div class="result-card">
+        <div class="result-header">
+          <span class="result-vendor">${esc(vendor || 'Unknown')}</span>
+          <span class="result-badge badge-found">✓ Found</span>
+        </div>
+        <div class="result-rows">
+          <div class="result-row">
+            <span class="row-label">MAC</span>
+            <span class="row-value mono">${esc(mac)}</span>
+          </div>
+          <div class="result-row">
+            <span class="row-label">OUI</span>
+            <span class="row-value mono">${esc(oui)}</span>
+          </div>
+          ${address ? `<div class="result-row">
+            <span class="row-label">Address</span>
+            <span class="row-value">${esc(address)}</span>
+          </div>` : ''}
+          ${country ? `<div class="result-row">
+            <span class="row-label">Country</span>
+            <span class="row-value">${esc(country)}</span>
+          </div>` : ''}
+          ${blockType ? `<div class="result-row">
+            <span class="row-label">Block</span>
+            <span class="row-value mono">${esc(blockType)}</span>
+          </div>` : ''}
+        </div>
+      </div>`;
+  }
+</script>
+</body>
+</html>
